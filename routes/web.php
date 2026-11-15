@@ -664,6 +664,12 @@ Route::middleware('role:2')->group(function () {
         '/booking-offline/cari-kendaraan',
         [BookingOfflineController::class, 'cariKendaraan']
     )->name('booking-offline.cari-kendaraan');
+
+    // BARU: daftar teknisi aktif di cabang (untuk dropdown form)
+    Route::get(
+        '/booking-offline/teknisi-cabang',
+        [BookingOfflineController::class, 'daftarTeknisi']
+    )->name('booking-offline.teknisi-cabang');
 });
 
 /*
@@ -990,4 +996,139 @@ Route::middleware('role:2')->group(function () {
         '/konfirmasi-pembayaran/{id}/tolak',
         [KonfirmasiPembayaranController::class, 'tolak']
     )->name('konfirmasi-pembayaran.tolak');
+});
+
+/*
+|--------------------------------------------------------------------------
+| TAHAP 3: DIAGNOSIS KERUSAKAN & ESTIMASI BIAYA
+|--------------------------------------------------------------------------
+*/
+
+use App\Http\Controllers\JenisKerusakanController;
+use App\Http\Controllers\DiagnosisServisController;
+use App\Http\Controllers\PersetujuanDiagnosisController;
+
+// Master data jenis kerusakan — Super Admin & Admin Cabang (role:1,2)
+Route::middleware('role:1,2')->group(function () {
+    Route::resource('/jenis-kerusakan', JenisKerusakanController::class)->except(['show']);
+});
+
+// Diagnosis servis — Teknisi (role:4)
+Route::middleware('role:4')->group(function () {
+    Route::get('/diagnosis/buat/{id_penugasan}', [DiagnosisServisController::class, 'create'])->name('diagnosis.create');
+    Route::post('/diagnosis', [DiagnosisServisController::class, 'store'])->name('diagnosis.store');
+    Route::get('/diagnosis/{id}', [DiagnosisServisController::class, 'show'])->name('diagnosis.show');
+    Route::get('/diagnosis/{id}/edit', [DiagnosisServisController::class, 'edit'])->name('diagnosis.edit');
+    Route::put('/diagnosis/{id}', [DiagnosisServisController::class, 'update'])->name('diagnosis.update');
+    Route::put('/diagnosis/{id}/ajukan', [DiagnosisServisController::class, 'ajukanPersetujuan'])->name('diagnosis.ajukan');
+});
+
+// Persetujuan diagnosis — Admin Cabang & Petugas Service (role:2,3)
+Route::middleware('role:2,3')->group(function () {
+    Route::get('/persetujuan-diagnosis', [PersetujuanDiagnosisController::class, 'index'])->name('persetujuan-diagnosis.index');
+    Route::get('/persetujuan-diagnosis/{id}', [PersetujuanDiagnosisController::class, 'show'])->name('persetujuan-diagnosis.show');
+    Route::put('/persetujuan-diagnosis/{id}/setujui', [PersetujuanDiagnosisController::class, 'setujui'])->name('persetujuan-diagnosis.setujui');
+    Route::put('/persetujuan-diagnosis/item/{id_item}/toggle', [PersetujuanDiagnosisController::class, 'toggleItem'])->name('persetujuan-diagnosis.toggle-item');
+    Route::put('/persetujuan-diagnosis/{id}/tolak', [PersetujuanDiagnosisController::class, 'tolak'])->name('persetujuan-diagnosis.tolak');
+});
+
+/*
+|--------------------------------------------------------------------------
+| TAHAP 4: GUDANG SPAREPART MULTICABANG
+|--------------------------------------------------------------------------
+*/
+
+use App\Http\Controllers\GudangSparepartController;
+use App\Http\Controllers\PenggunaanSparepartController;
+
+// Gudang — Admin Cabang (role:2) & Super Admin (role:1)
+Route::middleware('role:1,2')->group(function () {
+    Route::get('/gudang', [GudangSparepartController::class, 'index'])
+        ->name('gudang.index');
+
+    Route::get('/gudang/riwayat', [GudangSparepartController::class, 'riwayat'])
+        ->name('gudang.riwayat');
+});
+
+// Stok masuk/keluar/penyesuaian — hanya Admin Cabang (role:2)
+Route::middleware('role:2')->group(function () {
+    Route::get('/gudang/stok-masuk', [GudangSparepartController::class, 'formStokMasuk'])
+        ->name('gudang.stok-masuk');
+    Route::post('/gudang/stok-masuk', [GudangSparepartController::class, 'storeStokMasuk'])
+        ->name('gudang.stok-masuk.store');
+
+    Route::get('/gudang/stok-keluar', [GudangSparepartController::class, 'formStokKeluar'])
+        ->name('gudang.stok-keluar');
+    Route::post('/gudang/stok-keluar', [GudangSparepartController::class, 'storeStokKeluar'])
+        ->name('gudang.stok-keluar.store');
+
+    Route::get('/gudang/penyesuaian', [GudangSparepartController::class, 'formPenyesuaian'])
+        ->name('gudang.penyesuaian');
+    Route::post('/gudang/penyesuaian', [GudangSparepartController::class, 'storePenyesuaian'])
+        ->name('gudang.penyesuaian.store');
+
+    Route::post('/gudang/set-stok-minimum', [GudangSparepartController::class, 'setStokMinimum'])
+        ->name('gudang.set-stok-minimum');
+});
+
+// Penggunaan Sparepart — Teknisi (role:4)
+Route::middleware('role:4')->group(function () {
+    Route::get('/penggunaan-sparepart/{diagnosisId}', [PenggunaanSparepartController::class, 'create'])
+        ->name('penggunaan-sparepart.create');
+    Route::post('/penggunaan-sparepart', [PenggunaanSparepartController::class, 'store'])
+        ->name('penggunaan-sparepart.store');
+    Route::post('/penggunaan-sparepart/{id}/batalkan', [PenggunaanSparepartController::class, 'batalkan'])
+        ->name('penggunaan-sparepart.batalkan');
+});
+
+/*
+|--------------------------------------------------------------------------
+| TAHAP 5: TAGIHAN DAN PEMBAYARAN SERVIS
+|--------------------------------------------------------------------------
+*/
+use App\Http\Controllers\TagihanServisController;
+use App\Http\Controllers\PembayaranServisController;
+
+// Tagihan Servis — role:1,2,3
+Route::middleware('role:1,2,3')->group(function () {
+    Route::get('/tagihan-servis', [TagihanServisController::class, 'index'])->name('tagihan-servis.index');
+    Route::get('/tagihan-servis/hitung/{booking_id}', [TagihanServisController::class, 'hitung'])->name('tagihan-servis.hitung');
+    Route::post('/tagihan-servis/finalisasi/{booking_id}', [TagihanServisController::class, 'finalisasi'])->name('tagihan-servis.finalisasi');
+    Route::get('/tagihan-servis/{id}', [TagihanServisController::class, 'show'])->name('tagihan-servis.show');
+});
+
+// Pembayaran Servis form & store — role:2,3,6
+Route::middleware('role:2,3,6')->group(function () {
+    Route::get('/pembayaran-servis/{tagihan_id}', [PembayaranServisController::class, 'formBayar'])->name('pembayaran-servis.form');
+    Route::post('/pembayaran-servis', [PembayaranServisController::class, 'store'])->name('pembayaran-servis.store');
+});
+
+// Kuitansi — role:1,2,3,6
+Route::middleware('role:1,2,3,6')->group(function () {
+    Route::get('/kuitansi/{id}', [PembayaranServisController::class, 'kuitansi'])->name('kuitansi.show');
+    Route::get('/kuitansi/{id}/pdf', [PembayaranServisController::class, 'kuitansiPdf'])->name('kuitansi.pdf');
+});
+
+// Verifikasi & batalkan — role:2,3
+Route::middleware('role:2,3')->group(function () {
+    Route::put('/pembayaran-servis/{id}/verifikasi', [PembayaranServisController::class, 'verifikasi'])->name('pembayaran-servis.verifikasi');
+    Route::put('/pembayaran-servis/{id}/batalkan', [PembayaranServisController::class, 'batalkan'])->name('pembayaran-servis.batalkan');
+});
+
+/*
+|--------------------------------------------------------------------------
+| TAHAP 6: LAPORAN SERVIS FORMAL
+|--------------------------------------------------------------------------
+*/
+
+// Laporan formal pelanggan (role:6)
+Route::middleware('role:6')->group(function () {
+    Route::get('/laporan-servis-pelanggan/{id}/formal', [\App\Http\Controllers\LaporanServisPelangganController::class, 'showFormal'])->name('laporan-servis-pelanggan.formal');
+    Route::get('/laporan-servis-pelanggan/{id}/pdf-formal', [\App\Http\Controllers\LaporanServisPelangganController::class, 'downloadPdfFormal'])->name('laporan-servis-pelanggan.pdf-formal');
+});
+
+// Laporan formal Admin Cabang (role:2)
+Route::middleware('role:2')->group(function () {
+    Route::get('/admin/laporan-servis/{id}/formal', [\App\Http\Controllers\LaporanServisPelangganController::class, 'showFormalAdmin'])->name('admin.laporan-servis.formal');
+    Route::get('/admin/laporan-servis/{id}/pdf-formal', [\App\Http\Controllers\LaporanServisPelangganController::class, 'downloadPdfFormalAdmin'])->name('admin.laporan-servis.pdf-formal');
 });

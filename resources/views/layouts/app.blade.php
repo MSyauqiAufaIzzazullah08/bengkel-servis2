@@ -139,7 +139,16 @@
                         <span class="nav-text">Penugasan Teknisi</span>
                     </a>
                 </div>
-            
+
+                <div class="nav-item">
+                    <a href="{{ route('persetujuan-diagnosis.index') }}"
+                       class="nav-link {{ request()->is('persetujuan-diagnosis*') ? 'active' : '' }}"
+                       data-tooltip="Persetujuan Diagnosis">
+                        <span class="nav-icon"><i class="fas fa-clipboard-check"></i></span>
+                        <span class="nav-text">Persetujuan Diagnosis</span>
+                    </a>
+                </div>
+
                 <div class="nav-item">
                     <a href="/pembayaran"
                        class="nav-link {{ request()->is('pembayaran*') && !request()->is('pembayaran-home-service*') ? 'active' : '' }}"
@@ -155,6 +164,23 @@
                        data-tooltip="Pembayaran Home Service">
                         <span class="nav-icon"><i class="fas fa-house-user"></i></span>
                         <span class="nav-text">Pembayaran Home Service</span>
+                    </a>
+                </div>
+
+                <div class="nav-item">
+                    <a href="{{route('tagihan-servis.index')}}"
+                       class="nav-link {{request()->is('tagihan-servis*') ? 'active' : ''}}"
+                       data-tooltip="Tagihan Servis">
+                        <span class="nav-icon"><i class="fas fa-file-invoice-dollar"></i></span>
+                        <span class="nav-text">Tagihan Servis</span>
+                    </a>
+                </div>
+                <div class="nav-item">
+                    <a href="{{route('tagihan-servis.index')}}"
+                       class="nav-link {{request()->is('pembayaran-servis*') ? 'active' : ''}}"
+                       data-tooltip="Pembayaran Servis">
+                        <span class="nav-icon"><i class="fas fa-money-bill-wave"></i></span>
+                        <span class="nav-text">Pembayaran Servis</span>
                     </a>
                 </div>
 
@@ -187,9 +213,9 @@
 <div class="nav-item">
     <a href="{{ route('booking-offline.index') }}"
        class="nav-link {{ request()->is('booking-offline*') ? 'active' : '' }}"
-       data-tooltip="Booking Offline">
-        <span class="nav-icon"><i class="fas fa-calendar-plus"></i></span>
-        <span class="nav-text">Booking Offline</span>
+       data-tooltip="Pelayanan Offline">
+        <span class="nav-icon"><i class="fas fa-wrench"></i></span>
+        <span class="nav-text">Pelayanan Offline</span>
     </a>
 </div>
 
@@ -217,6 +243,15 @@
        data-tooltip="Detail Servis">
         <span class="nav-icon"><i class="fas fa-clipboard-list"></i></span>
         <span class="nav-text">Detail Servis</span>
+    </a>
+</div>
+
+<div class="nav-item">
+    <a href="{{ route('jenis-kerusakan.index') }}"
+       class="nav-link {{ request()->is('jenis-kerusakan*') ? 'active' : '' }}"
+       data-tooltip="Jenis Kerusakan">
+        <span class="nav-icon"><i class="fas fa-diagnoses"></i></span>
+        <span class="nav-text">Jenis Kerusakan</span>
     </a>
 </div>
 
@@ -295,11 +330,38 @@
 <div class="nav-section-title">Keuangan</div>
 
 <div class="nav-item">
+    <a href="{{ route('persetujuan-diagnosis.index') }}"
+       class="nav-link {{ request()->is('persetujuan-diagnosis*') ? 'active' : '' }}"
+       data-tooltip="Persetujuan Diagnosis">
+        <span class="nav-icon"><i class="fas fa-clipboard-check"></i></span>
+        <span class="nav-text">Persetujuan Diagnosis</span>
+    </a>
+</div>
+
+<div class="nav-item">
     <a href="{{ route('konfirmasi-pembayaran.index') }}"
        class="nav-link {{ request()->is('konfirmasi-pembayaran*') ? 'active' : '' }}"
        data-tooltip="Konfirmasi Pembayaran">
         <span class="nav-icon"><i class="fas fa-money-check-alt"></i></span>
         <span class="nav-text">Konfirmasi Pembayaran</span>
+    </a>
+</div>
+
+<div class="nav-item">
+    <a href="{{route('tagihan-servis.index')}}"
+       class="nav-link {{request()->is('tagihan-servis*') ? 'active' : ''}}"
+       data-tooltip="Tagihan Servis">
+        <span class="nav-icon"><i class="fas fa-file-invoice-dollar"></i></span>
+        <span class="nav-text">Tagihan Servis</span>
+    </a>
+</div>
+
+<div class="nav-item">
+    <a href="{{ route('gudang.index') }}"
+       class="nav-link {{ request()->is('gudang*') ? 'active' : '' }}"
+       data-tooltip="Gudang Sparepart">
+        <span class="nav-icon"><i class="fas fa-warehouse"></i></span>
+        <span class="nav-text">Gudang Sparepart</span>
     </a>
 </div>
 
@@ -342,6 +404,24 @@
                        data-tooltip="Laporan Servis Saya">
                         <span class="nav-icon"><i class="fas fa-file-medical-alt"></i></span>
                         <span class="nav-text">Laporan Servis Saya</span>
+                    </a>
+                </div>
+
+                <div class="nav-item">
+                    <a href="/dashboard-teknisi"
+                       class="nav-link {{ request()->is('diagnosis*') ? 'active' : '' }}"
+                       data-tooltip="Diagnosis Servis">
+                        <span class="nav-icon"><i class="fas fa-stethoscope"></i></span>
+                        <span class="nav-text">Diagnosis Servis</span>
+                    </a>
+                </div>
+
+                <div class="nav-item">
+                    <a href="/dashboard-teknisi"
+                       class="nav-link {{ request()->is('penggunaan-sparepart*') ? 'active' : '' }}"
+                       data-tooltip="Penggunaan Sparepart">
+                        <span class="nav-icon"><i class="fas fa-tools"></i></span>
+                        <span class="nav-text">Penggunaan Sparepart</span>
                     </a>
                 </div>
 
@@ -441,6 +521,14 @@
                    data-tooltip="Kendaraan">
                     <span class="nav-icon"><i class="fas fa-car"></i></span>
                     <span class="nav-text">Kendaraan</span>
+                </a>
+            </div>
+            <div class="nav-item">
+                <a href="{{ route('jenis-kerusakan.index') }}"
+                   class="nav-link {{ str_starts_with($pathAktif, 'jenis-kerusakan') ? 'active' : '' }}"
+                   data-tooltip="Jenis Kerusakan">
+                    <span class="nav-icon"><i class="fas fa-diagnoses"></i></span>
+                    <span class="nav-text">Jenis Kerusakan</span>
                 </a>
             </div>
 
