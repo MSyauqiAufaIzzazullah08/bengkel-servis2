@@ -60,11 +60,24 @@ class PembayaranServisController extends Controller
 
     public function store(Request $request)
     {
+        // Validate base fields first (before we know the metode).
+        $request->validate([
+            'tagihan_id'       => 'required|integer|exists:tagihan_servis,id',
+            'id_metode'        => 'required|integer|exists:MetodePembayaran,id_metode',
+            'idempotency_key'  => 'required|string|max:64',
+            'catatan'          => 'nullable|string|max:1000',
+        ]);
+
+        // Determine tunai status before bukti validation.
+        $metode  = MetodePembayaran::findOrFail($request->input('id_metode'));
+        $isTunai = str_contains(strtolower($metode->nama_metode ?? ''), 'tunai');
+
+        // Server-side: bukti required for non-tunai methods.
         $validated = $request->validate([
             'tagihan_id'       => 'required|integer|exists:tagihan_servis,id',
             'id_metode'        => 'required|integer|exists:MetodePembayaran,id_metode',
             'idempotency_key'  => 'required|string|max:64',
-            'bukti'            => 'nullable|string|max:255',
+            'bukti'            => $isTunai ? 'nullable|string|max:255' : 'required|string|max:255',
             'catatan'          => 'nullable|string|max:1000',
         ]);
 
@@ -86,11 +99,6 @@ class PembayaranServisController extends Controller
             );
         }
 
-        // Tentukan metode pembayaran
-        $metode = MetodePembayaran::findOrFail($validated['id_metode']);
-        $isTunai = $metode->id_metode === 1
-            || str_contains(strtolower($metode->nama_metode ?? ''), 'tunai');
-
         // Nominal diambil dari tagihan, bukan dari input form
         $jumlahDibayar = (float) $tagihan->total_tagihan;
 
@@ -99,7 +107,7 @@ class PembayaranServisController extends Controller
         try {
             DB::transaction(function () use (
                 $tagihan, $validated, $idempotencyKey,
-                $isTunai, $jumlahDibayar, &$pembayaran
+                $isTunai, $jumlahDibayar, $roleId, &$pembayaran
             ) {
                 // Lock tagihan untuk mencegah race condition
                 $tagihan = TagihanServis::where('id', $tagihan->id)
@@ -119,9 +127,11 @@ class PembayaranServisController extends Controller
                     abort(422, 'Pembayaran untuk tagihan ini sudah diproses.');
                 }
 
-                $statusPembayaran = $isTunai ? 'lunas' : 'menunggu';
-                $verifiedBy       = $isTunai ? session('user_id') : null;
-                $verifiedAt       = $isTunai ? now() : null;
+                $statusPembayaran = ($isTunai && in_array($roleId, [2, 3], true)) ? 'lunas' : 'menunggu';
+                // Tunai hanya langsung lunas jika yang mencatat adalah petugas/Admin Cabang (role 2 atau 3).
+                // Pelanggan (role 6) yang memilih tunai tetap menunggu konfirmasi penerimaan uang oleh petugas.
+                $verifiedBy       = ($statusPembayaran === 'lunas') ? session('user_id') : null;
+                $verifiedAt       = ($statusPembayaran === 'lunas') ? now() : null;
 
                 $pembayaran = PembayaranServis::create([
                     'tagihan_id'       => $tagihan->id,

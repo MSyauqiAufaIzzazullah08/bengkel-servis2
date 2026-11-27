@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Pembayaran extends Model
 {
-    protected $table = 'Pembayaran';
+    protected $table = 'pembayaran'; // DB aktual lowercase; MySQL Windows case-insensitive tapi Linux tidak
 
     protected $primaryKey = 'id_pembayaran';
 

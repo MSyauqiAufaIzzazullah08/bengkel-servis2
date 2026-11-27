@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Tambah Pembayaran')
@@ -15,7 +14,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">Tambah Pembayaran</h1>
-        <p class="page-subtitle">Isi form berikut untuk mencatat pembayaran baru</p>
+        <p class="page-subtitle">Catat pembayaran untuk Booking Servis bengkel</p>
     </div>
     <a href="/pembayaran" class="btn btn-secondary">
         <i class="fas fa-arrow-left"></i> Kembali
@@ -36,12 +35,22 @@
     </div>
 @endif
 
+{{-- Informasi scope menu ini --}}
+<div class="alert alert-info" style="margin-bottom:20px">
+    <i class="fas fa-info-circle alert-icon"></i>
+    <div>
+        Menu ini untuk pembayaran <strong>Booking Servis</strong> bengkel.
+        Pembayaran <strong>Home Service</strong> dikelola di menu
+        <a href="{{ route('pembayaran-home-service.index') }}">Pembayaran Home Service</a>.
+    </div>
+</div>
+
 <div class="card">
     <div class="card-header">
         <h3 class="card-title">
             <i class="fas fa-credit-card"
                style="color:var(--color-accent);margin-right:6px"></i>
-            Form Pembayaran
+            Form Pembayaran Booking Servis
         </h3>
     </div>
 
@@ -49,38 +58,29 @@
         <form action="/pembayaran" method="POST" id="formPembayaran">
             @csrf
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label class="form-label">Booking Servis</label>
-                    <select name="id_booking" id="id_booking" class="form-control">
-                        <option value="">-- Pilih Booking (jika ada) --</option>
-                        @foreach ($booking as $b)
-                            <option
-                                value="{{ $b->id_booking }}"
-                                data-harga="{{ $b->layananServis->harga ?? 0 }}"
-                                {{ old('id_booking') == $b->id_booking ? 'selected' : '' }}>
-                                #{{ $b->id_booking }} — {{ $b->pelanggan->nama ?? '-' }}
-                                ({{ $b->status }})
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label">Order Spare Part</label>
-                    <select name="id_order" id="id_order" class="form-control">
-                        <option value="">-- Pilih Order (jika ada) --</option>
-                        @foreach ($orders as $o)
-                            <option
-                                value="{{ $o->id_order }}"
-                                data-harga="{{ $o->total_harga ?? 0 }}"
-                                {{ old('id_order') == $o->id_order ? 'selected' : '' }}>
-                                #{{ $o->id_order }} — {{ $o->pelanggan->nama ?? '-' }}
-                                ({{ $o->status ?? '-' }})
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+            {{-- Booking Servis — satu-satunya sumber transaksi yang didukung --}}
+            <div class="form-group">
+                <label class="form-label">
+                    Booking Servis <span style="color:red">*</span>
+                </label>
+                <select name="id_booking" id="id_booking" class="form-control" required>
+                    <option value="">-- Pilih Booking --</option>
+                    @foreach ($booking as $b)
+                        <option
+                            value="{{ $b->id_booking }}"
+                            data-harga="{{ $b->layananServis->harga ?? 0 }}"
+                            {{ old('id_booking') == $b->id_booking ? 'selected' : '' }}>
+                            #{{ $b->id_booking }} — {{ $b->pelanggan->nama ?? '-' }}
+                            ({{ $b->layananServis->nama_layanan ?? '-' }},
+                            Rp {{ number_format($b->layananServis->harga ?? 0, 0, ',', '.') }})
+                        </option>
+                    @endforeach
+                </select>
+                @if ($booking->isEmpty())
+                    <small style="color:var(--color-text-muted)">
+                        Belum ada booking dengan status Completed yang menunggu pembayaran.
+                    </small>
+                @endif
             </div>
 
             <div class="form-row">
@@ -136,11 +136,11 @@
                         value="{{ old('jumlah', '') }}"
                         min="0"
                         step="0.01"
-                        placeholder="Pilih transaksi terlebih dahulu"
+                        placeholder="Pilih booking terlebih dahulu"
                         required
                         readonly>
                     <small style="color:var(--color-text-muted)">
-                        Nominal dihitung otomatis dari transaksi dan promo.
+                        Nominal dihitung otomatis dari booking dan promo.
                     </small>
                 </div>
 
@@ -165,12 +165,12 @@
                 <h4 style="margin:0 0 12px">Rincian Pembayaran</h4>
 
                 <div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:8px">
-                    <span>Harga awal</span>
+                    <span>Harga layanan</span>
                     <strong id="hargaAwal">Rp0</strong>
                 </div>
 
                 <div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:8px">
-                    <span>Diskon</span>
+                    <span>Diskon promo</span>
                     <strong id="nilaiPotongan">Rp0</strong>
                 </div>
 
@@ -209,103 +209,88 @@
     </div>
 </div>
 
+@endsection
+
+@section('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const bookingSelect = document.getElementById('id_booking');
-    const orderSelect = document.getElementById('id_order');
-    const promoSelect = document.getElementById('id_promo');
-    const jumlahInput = document.getElementById('jumlah');
-    const rincian = document.getElementById('rincianPembayaran');
-    const hargaAwalEl = document.getElementById('hargaAwal');
-    const potonganEl = document.getElementById('nilaiPotongan');
-    const totalEl = document.getElementById('totalAkhir');
-    const pesanPromo = document.getElementById('pesanPromo');
+    const promoSelect   = document.getElementById('id_promo');
+    const jumlahInput   = document.getElementById('jumlah');
+    const rincian       = document.getElementById('rincianPembayaran');
+    const hargaAwalEl   = document.getElementById('hargaAwal');
+    const potonganEl    = document.getElementById('nilaiPotongan');
+    const totalEl       = document.getElementById('totalAkhir');
+    const pesanPromo    = document.getElementById('pesanPromo');
 
-    const rupiah = angka => 'Rp' + Math.round(angka).toLocaleString('id-ID');
+    const rupiah = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
     function hitungPembayaran() {
-        const bookingOption = bookingSelect.options[bookingSelect.selectedIndex];
-        const orderOption = orderSelect.options[orderSelect.selectedIndex];
-        const promoOption = promoSelect.options[promoSelect.selectedIndex];
+        const opsiBooking = bookingSelect.options[bookingSelect.selectedIndex];
+        const harga = bookingSelect.value ? Number(opsiBooking.dataset.harga || 0) : 0;
 
-        const adaBooking = bookingSelect.value !== '';
-        const adaOrder = orderSelect.value !== '';
-
-        // Satu pembayaran hanya untuk satu transaksi.
-        if (adaBooking && adaOrder) {
-            jumlahInput.value = '';
-            rincian.style.display = 'block';
-            hargaAwalEl.textContent = '-';
-            potonganEl.textContent = '-';
-            totalEl.textContent = '-';
-            pesanPromo.textContent = 'Pilih booking servis atau order spare part, jangan keduanya.';
-            pesanPromo.style.color = '#dc2626';
-            return;
-        }
-
-        const harga = adaBooking
-            ? Number(bookingOption.dataset.harga || 0)
-            : (adaOrder ? Number(orderOption.dataset.harga || 0) : 0);
-
-        if (!adaBooking && !adaOrder) {
+        if (!bookingSelect.value) {
             jumlahInput.value = '';
             rincian.style.display = 'none';
             return;
         }
 
-        let potongan = 0;
-        let pesan = '';
-        let promoValid = true;
-
         if (harga <= 0) {
-            promoValid = false;
-            pesan = 'Harga transaksi tidak tersedia atau tidak valid.';
+            jumlahInput.value = '';
+            rincian.style.display = 'block';
+            hargaAwalEl.textContent = '-';
+            potonganEl.textContent  = '-';
+            totalEl.textContent     = '-';
+            pesanPromo.textContent  = 'Harga layanan tidak tersedia.';
+            pesanPromo.style.color  = '#dc2626';
+            return;
         }
 
-        if (promoSelect.value !== '' && harga > 0) {
-            const jenis = (promoOption.dataset.jenis || '').toLowerCase();
-            const nilai = Number(promoOption.dataset.nilai || 0);
-            const minimal = Number(promoOption.dataset.minimal || 0);
-            const mulai = promoOption.dataset.mulai;
-            const selesai = promoOption.dataset.selesai;
-            const kuota = promoOption.dataset.kuota;
+        let potongan = 0;
+        let pesan    = '';
+        let valid    = true;
 
-            // Tanggal lokal browser, format YYYY-MM-DD.
-            const sekarang = new Date();
-            const tahun = sekarang.getFullYear();
-            const bulan = String(sekarang.getMonth() + 1).padStart(2, '0');
-            const hari = String(sekarang.getDate()).padStart(2, '0');
-            const hariIni = `${tahun}-${bulan}-${hari}`;
+        if (promoSelect.value) {
+            const p       = promoSelect.options[promoSelect.selectedIndex];
+            const jenis   = (p.dataset.jenis || '').toLowerCase();
+            const nilai   = Number(p.dataset.nilai   || 0);
+            const minimal = Number(p.dataset.minimal || 0);
+            const mulai   = p.dataset.mulai;
+            const selesai = p.dataset.selesai;
+
+            const now    = new Date();
+            const hariIni = [
+                now.getFullYear(),
+                String(now.getMonth() + 1).padStart(2, '0'),
+                String(now.getDate()).padStart(2, '0')
+            ].join('-');
 
             if (harga < minimal) {
-                promoValid = false;
-                pesan = 'Promo tidak memenuhi minimal transaksi ' + rupiah(minimal) + '.';
+                valid = false;
+                pesan = 'Minimal transaksi promo: ' + rupiah(minimal) + '.';
             } else if ((mulai && hariIni < mulai) || (selesai && hariIni > selesai)) {
-                promoValid = false;
+                valid = false;
                 pesan = 'Promo belum berlaku atau sudah kedaluwarsa.';
-            } else if (kuota !== '' && Number(kuota) <= 0) {
-                promoValid = false;
-                pesan = 'Kuota promo mungkin sudah habis. Server akan memeriksa kembali.';
             } else if (jenis === 'persen') {
                 potongan = harga * nilai / 100;
-                pesan = 'Diskon ' + nilai + '% diterapkan.';
+                pesan    = 'Diskon ' + nilai + '% diterapkan.';
             } else if (jenis === 'nominal') {
                 potongan = nilai;
-                pesan = 'Potongan nominal ' + rupiah(nilai) + ' diterapkan.';
+                pesan    = 'Potongan ' + rupiah(nilai) + ' diterapkan.';
             } else {
-                promoValid = false;
+                valid = false;
                 pesan = 'Jenis promo tidak dikenali.';
             }
         }
 
-        if (!promoValid) {
+        if (!valid) {
             jumlahInput.value = '';
-            hargaAwalEl.textContent = rupiah(harga);
-            potonganEl.textContent = rupiah(0);
-            totalEl.textContent = '-';
-            pesanPromo.textContent = pesan;
-            pesanPromo.style.color = '#dc2626';
             rincian.style.display = 'block';
+            hargaAwalEl.textContent = rupiah(harga);
+            potonganEl.textContent  = '-';
+            totalEl.textContent     = '-';
+            pesanPromo.textContent  = pesan;
+            pesanPromo.style.color  = '#dc2626';
             return;
         }
 
@@ -313,26 +298,18 @@ document.addEventListener('DOMContentLoaded', function () {
         const total = Math.max(0, harga - potongan);
 
         jumlahInput.value = total.toFixed(2);
+        rincian.style.display   = 'block';
         hargaAwalEl.textContent = rupiah(harga);
-        potonganEl.textContent = rupiah(potongan);
-        totalEl.textContent = rupiah(total);
-        pesanPromo.textContent = pesan || 'Tidak menggunakan promo.';
-        pesanPromo.style.color = '#15803d';
-        rincian.style.display = 'block';
+        potonganEl.textContent  = rupiah(potongan);
+        totalEl.textContent     = rupiah(total);
+        pesanPromo.textContent  = pesan || 'Tidak menggunakan promo.';
+        pesanPromo.style.color  = '#15803d';
     }
 
-    bookingSelect.addEventListener('change', function () {
-        if (this.value) orderSelect.value = '';
-        hitungPembayaran();
-    });
-
-    orderSelect.addEventListener('change', function () {
-        if (this.value) bookingSelect.value = '';
-        hitungPembayaran();
-    });
-
+    bookingSelect.addEventListener('change', hitungPembayaran);
     promoSelect.addEventListener('change', hitungPembayaran);
 
+    // Hitung saat halaman load (ketika ada old input)
     hitungPembayaran();
 });
 </script>

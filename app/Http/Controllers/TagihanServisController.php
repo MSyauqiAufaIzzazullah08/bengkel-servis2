@@ -113,6 +113,27 @@ class TagihanServisController extends Controller
         ]);
     }
 
+    public function indexPelanggan()
+    {
+        $pelanggan = DB::table('pelanggan')
+            ->where('user_id', session('user_id'))
+            ->first();
+
+        abort_if(!$pelanggan, 403, 'Data pelanggan tidak ditemukan.');
+
+        $tagihan = TagihanServis::with([
+            'bookingServis.cabang',
+            'bookingServis.layananServis',
+        ])
+            ->whereHas('bookingServis', function ($q) use ($pelanggan) {
+                $q->where('id_pelanggan', $pelanggan->id_pelanggan);
+            })
+            ->orderByDesc('created_at')
+            ->get();
+
+        return view('tagihan-servis.index-pelanggan', compact('tagihan'));
+    }
+
     public function finalisasi($booking_id)
     {
         $roleId = (int) session('role_id');
@@ -127,15 +148,17 @@ class TagihanServisController extends Controller
             );
         }
 
-        if (TagihanServis::where('booking_id', $booking_id)->exists()) {
-            return redirect()->back()->with('error', 'Tagihan untuk booking ini sudah ada.');
-        }
-
         try {
             DB::transaction(function () use ($booking_id) {
+                // Lock booking row first to serialize concurrent finalisasi requests.
                 $booking = BookingServis::where('id_booking', $booking_id)
                     ->lockForUpdate()
                     ->firstOrFail();
+
+                // Check for existing tagihan inside the transaction after the lock.
+                if (TagihanServis::where('booking_id', $booking_id)->lockForUpdate()->exists()) {
+                    abort(422, 'Tagihan untuk booking ini sudah ada.');
+                }
 
                 [$totalJasa, $totalSparepart, $pesanGrace] = $this->hitungTotals($booking_id);
 
@@ -158,7 +181,18 @@ class TagihanServisController extends Controller
                     'finalisasi_pada' => now(),
                 ]);
             });
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
+            throw $e;
+        } catch (\Illuminate\Database\QueryException $e) {
+            // booking_id UNIQUE violation — concurrent request already created the tagihan.
+            if ($e->errorInfo[1] === 1062 && str_contains($e->getMessage(), 'booking_id')) {
+                return redirect()->back()->with('error', 'Tagihan untuk booking ini sudah ada.');
+            }
+            return redirect()->back()->with('error', 'Gagal membuat tagihan: ' . $e->getMessage());
         } catch (\Exception $e) {
+            if ($e->getCode() === 422) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
             return redirect()->back()->with('error', 'Gagal membuat tagihan: ' . $e->getMessage());
         }
 
@@ -198,7 +232,7 @@ class TagihanServisController extends Controller
                 $totalJasa = (float) DB::table('diagnosis_item')
                     ->where('diagnosis_id', $diagnosis->id)
                     ->where('disetujui', 1)
-                    ->sum('tarif');
+                    ->sum('tarif_jasa');
             }
         }
 

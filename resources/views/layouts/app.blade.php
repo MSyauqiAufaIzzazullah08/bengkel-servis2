@@ -330,6 +330,24 @@
 <div class="nav-section-title">Keuangan</div>
 
 <div class="nav-item">
+    <a href="{{ route('sparepart.index') }}"
+       class="nav-link {{ request()->is('sparepart*') ? 'active' : '' }}"
+       data-tooltip="Master Sparepart">
+        <span class="nav-icon"><i class="fas fa-cogs"></i></span>
+        <span class="nav-text">Master Sparepart</span>
+    </a>
+</div>
+
+<div class="nav-item">
+    <a href="{{ route('gudang.index') }}"
+       class="nav-link {{ request()->is('gudang*') ? 'active' : '' }}"
+       data-tooltip="Gudang Sparepart">
+        <span class="nav-icon"><i class="fas fa-warehouse"></i></span>
+        <span class="nav-text">Gudang Sparepart</span>
+    </a>
+</div>
+
+<div class="nav-item">
     <a href="{{ route('persetujuan-diagnosis.index') }}"
        class="nav-link {{ request()->is('persetujuan-diagnosis*') ? 'active' : '' }}"
        data-tooltip="Persetujuan Diagnosis">
@@ -362,6 +380,15 @@
        data-tooltip="Gudang Sparepart">
         <span class="nav-icon"><i class="fas fa-warehouse"></i></span>
         <span class="nav-text">Gudang Sparepart</span>
+    </a>
+</div>
+
+<div class="nav-item">
+    <a href="{{ route('tagihan-servis.index') }}"
+       class="nav-link {{ request()->is('tagihan-servis*') ? 'active' : '' }}"
+       data-tooltip="Tagihan Servis">
+        <span class="nav-icon"><i class="fas fa-file-invoice-dollar"></i></span>
+        <span class="nav-text">Tagihan Servis</span>
     </a>
 </div>
 
@@ -529,6 +556,33 @@
                    data-tooltip="Jenis Kerusakan">
                     <span class="nav-icon"><i class="fas fa-diagnoses"></i></span>
                     <span class="nav-text">Jenis Kerusakan</span>
+                </a>
+            </div>
+
+            <div class="nav-item">
+                <a href="{{ route('sparepart.index') }}"
+                   class="nav-link {{ str_starts_with($pathAktif, 'sparepart') ? 'active' : '' }}"
+                   data-tooltip="Master Sparepart">
+                    <span class="nav-icon"><i class="fas fa-cogs"></i></span>
+                    <span class="nav-text">Master Sparepart</span>
+                </a>
+            </div>
+
+            <div class="nav-item">
+                <a href="{{ route('kategori-sparepart.index') }}"
+                   class="nav-link {{ str_starts_with($pathAktif, 'kategori-sparepart') ? 'active' : '' }}"
+                   data-tooltip="Kategori Sparepart">
+                    <span class="nav-icon"><i class="fas fa-tags"></i></span>
+                    <span class="nav-text">Kategori Sparepart</span>
+                </a>
+            </div>
+
+            <div class="nav-item">
+                <a href="{{ route('gudang.index') }}"
+                   class="nav-link {{ str_starts_with($pathAktif, 'gudang') ? 'active' : '' }}"
+                   data-tooltip="Gudang Sparepart">
+                    <span class="nav-icon"><i class="fas fa-warehouse"></i></span>
+                    <span class="nav-text">Gudang Sparepart</span>
                 </a>
             </div>
 

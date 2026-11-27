@@ -262,8 +262,9 @@
         /* KARTU LAYANAN */
         .service-grid {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(2, minmax(0, 320px));
             gap: 20px;
+            justify-content: center;
         }
 
         .service-card {

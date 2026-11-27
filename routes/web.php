@@ -1132,3 +1132,42 @@ Route::middleware('role:2')->group(function () {
     Route::get('/admin/laporan-servis/{id}/formal', [\App\Http\Controllers\LaporanServisPelangganController::class, 'showFormalAdmin'])->name('admin.laporan-servis.formal');
     Route::get('/admin/laporan-servis/{id}/pdf-formal', [\App\Http\Controllers\LaporanServisPelangganController::class, 'downloadPdfFormalAdmin'])->name('admin.laporan-servis.pdf-formal');
 });
+
+// Tagihan pelanggan — pelanggan berakun (role:6)
+Route::middleware('role:6')->group(function () {
+    Route::get('/tagihan-saya', [\App\Http\Controllers\TagihanServisController::class, 'indexPelanggan'])
+        ->name('tagihan-servis.pelanggan');
+});
+
+/*
+|--------------------------------------------------------------------------
+| TAHAP 6: LAPORAN SERVIS FORMAL
+|--------------------------------------------------------------------------
+*/
+use App\Http\Controllers\LaporanServisFormalController;
+
+Route::middleware('role:1,2,3,4,6')->group(function () {
+    Route::get('/laporan-formal/{booking_id}', [LaporanServisFormalController::class, 'show'])
+        ->name('laporan-formal.show');
+    Route::get('/laporan-formal/{booking_id}/pdf', [LaporanServisFormalController::class, 'pdf'])
+        ->name('laporan-formal.pdf');
+});
+
+/*
+|--------------------------------------------------------------------------
+| MASTER DATA SPAREPART — Super Admin & Admin Cabang (role:1,2)
+|--------------------------------------------------------------------------
+| Ini adalah manajemen master data sparepart (inventaris bengkel),
+| BUKAN penjualan online. Penjualan online tetap dinonaktifkan.
+*/
+
+use App\Http\Controllers\SparePartController;
+use App\Http\Controllers\KategoriSparePartController;
+
+Route::middleware('role:1,2')->group(function () {
+    // Master data sparepart
+    Route::resource('/sparepart', SparePartController::class)->except(['show']);
+
+    // Kategori sparepart
+    Route::resource('/kategori-sparepart', KategoriSparePartController::class)->except(['show']);
+});

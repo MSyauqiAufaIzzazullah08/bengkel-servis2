@@ -2,20 +2,31 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AdminCabang;
 use App\Models\BookingServis;
 use App\Models\Kendaraan;
 use App\Models\LayananServis;
 use App\Models\Pelanggan;
+use App\Models\PenugasanTeknisi;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Pelayanan Servis Offline (Walk-in) — Admin Cabang (role:2)
+ *
+ * Alur:
+ * 1. Petugas mencari kendaraan berdasarkan nopol.
+ * 2. Jika tidak ditemukan, petugas mendaftarkan kendaraan dan pelanggan baru.
+ * 3. Petugas memilih layanan, teknisi yang tersedia di cabang, dan waktu servis.
+ * 4. Transaksi langsung dibuat (status = In Progress), penugasan teknisi dibuat seketika.
+ * 5. Tidak ada tahapan Pending / konfirmasi booking online.
+ */
 class BookingOfflineController extends Controller
 {
-    /**
-     * Resolve cabang_id dari session atau tabel AdminCabang.
-     */
+    // ----------------------------------------------------------------
+    // Helpers
+    // ----------------------------------------------------------------
+
     private function resolveCabangId(): int
     {
         $user = User::findOrFail(session('user_id'));
@@ -26,9 +37,10 @@ class BookingOfflineController extends Controller
         return (int) $cabangId;
     }
 
-    /**
-     * Daftar antrean dan riwayat booking offline di cabang admin.
-     */
+    // ----------------------------------------------------------------
+    // Index — daftar transaksi offline cabang
+    // ----------------------------------------------------------------
+
     public function index()
     {
         $cabangId = $this->resolveCabangId();
@@ -38,6 +50,8 @@ class BookingOfflineController extends Controller
             ->join('kendaraan as k', 'b.id_kendaraan', '=', 'k.id_kendaraan')
             ->leftJoin('layananservis as l', 'b.layanan_id', '=', 'l.id_layanan')
             ->leftJoin('User as u', 'b.didaftarkan_oleh', '=', 'u.id_user')
+            ->leftJoin('penugasanteknisi as pt', 'pt.id_booking', '=', 'b.id_booking')
+            ->leftJoin('teknisi as t', 'pt.id_teknisi', '=', 't.id_teknisi')
             ->where('b.id_cabang', $cabangId)
             ->where('b.sumber_pendaftaran', 'offline')
             ->select(
@@ -52,7 +66,9 @@ class BookingOfflineController extends Controller
                 'k.model',
                 'k.nopol',
                 'l.nama_layanan',
-                'u.nama as didaftarkan_oleh'
+                'u.nama as didaftarkan_oleh',
+                't.nama as nama_teknisi',
+                'pt.status as status_penugasan'
             )
             ->orderByDesc('b.tanggal_booking')
             ->orderByDesc('b.id_booking')
@@ -61,8 +77,12 @@ class BookingOfflineController extends Controller
         return view('booking-offline.index', compact('bookings'));
     }
 
+    // ----------------------------------------------------------------
+    // AJAX — pencarian
+    // ----------------------------------------------------------------
+
     /**
-     * AJAX — cari pelanggan berdasarkan no_hp.
+     * Cari pelanggan berdasarkan no_hp.
      */
     public function cariPelanggan(Request $request)
     {
@@ -80,46 +100,105 @@ class BookingOfflineController extends Controller
     }
 
     /**
-     * AJAX — cari kendaraan berdasarkan nomor polisi.
+     * Cari kendaraan berdasarkan nopol.
+     * Mengembalikan data kendaraan beserta pemilik dan indikasi apakah ditemukan.
      */
     public function cariKendaraan(Request $request)
     {
         $nopol = strtoupper(trim($request->get('nopol', '')));
 
         if (!$nopol) {
-            return response()->json(null);
+            return response()->json(['ditemukan' => false, 'pesan' => 'Nopol tidak boleh kosong.']);
         }
 
         $kendaraan = DB::table('kendaraan as k')
             ->join('pelanggan as p', 'k.id_pelanggan', '=', 'p.id_pelanggan')
             ->where('k.nopol', $nopol)
-            ->select('k.*', 'p.nama as nama_pemilik', 'p.no_hp', 'p.id_pelanggan')
+            ->select(
+                'k.*',
+                'p.nama as nama_pemilik',
+                'p.no_hp',
+                'p.id_pelanggan',
+                'p.email',
+                'p.alamat'
+            )
             ->first();
 
-        return response()->json($kendaraan);
+        if (!$kendaraan) {
+            return response()->json([
+                'ditemukan' => false,
+                'pesan'     => 'Motor tidak terdaftar.',
+                'nopol'     => $nopol,
+            ]);
+        }
+
+        return response()->json([
+            'ditemukan' => true,
+            'kendaraan' => $kendaraan,
+        ]);
     }
 
     /**
-     * Form booking offline baru.
+     * Ambil daftar teknisi aktif di cabang admin yang login.
+     * Dipakai AJAX saat form diload.
      */
+    public function daftarTeknisi(Request $request)
+    {
+        $cabangId = $this->resolveCabangId();
+
+        $teknisi = DB::table('teknisi as t')
+            ->join('user as u', 't.user_id', '=', 'u.id_user')
+            ->where('u.cabang_id', $cabangId)
+            ->where('t.status', 'aktif')
+            ->select('t.id_teknisi', 't.nama', 't.keahlian', 't.no_hp')
+            ->orderBy('t.nama')
+            ->get();
+
+        return response()->json($teknisi);
+    }
+
+    // ----------------------------------------------------------------
+    // Create form
+    // ----------------------------------------------------------------
+
     public function create()
     {
         $cabangId = $this->resolveCabangId();
         $layanans = LayananServis::orderBy('nama_layanan')->get();
 
-        return view('booking-offline.create', compact('layanans', 'cabangId'));
+        // Teknisi aktif di cabang ini
+        $teknisiList = DB::table('teknisi as t')
+            ->join('user as u', 't.user_id', '=', 'u.id_user')
+            ->where('u.cabang_id', $cabangId)
+            ->where('t.status', 'aktif')
+            ->select('t.id_teknisi', 't.nama', 't.keahlian')
+            ->orderBy('t.nama')
+            ->get();
+
+        return view('booking-offline.create', compact('layanans', 'cabangId', 'teknisiList'));
     }
 
+    // ----------------------------------------------------------------
+    // Store — transaksi walk-in langsung
+    // ----------------------------------------------------------------
+
     /**
-     * Simpan booking offline baru.
-     * Flow: cek/buat pelanggan → cek/buat kendaraan → buat booking.
+     * Simpan transaksi servis offline.
+     *
+     * Alur:
+     * 1. Validasi input.
+     * 2. Cari atau buat pelanggan (by no_hp).
+     * 3. Cari atau buat kendaraan (by nopol).
+     * 4. Buat BookingServis sumber=offline, status=In Progress.
+     * 5. Jika teknisi dipilih, langsung buat PenugasanTeknisi.
+     * 6. Redirect ke index dengan pesan sukses.
      */
     public function store(Request $request)
     {
         $cabangId = $this->resolveCabangId();
 
-        // Cek apakah layanan yang dipilih bernama "Lainnya"
-        $layananDipilih = \App\Models\LayananServis::find($request->layanan_id);
+        // Validasi layanan Lainnya
+        $layananDipilih = LayananServis::find($request->layanan_id);
         $isLainnya = $layananDipilih &&
             strtolower(trim($layananDipilih->nama_layanan)) === 'lainnya';
 
@@ -135,28 +214,41 @@ class BookingOfflineController extends Controller
             'tanggal_booking' => 'required|date',
             'waktu_booking'   => 'required',
             'catatan'         => ($isLainnya ? 'required' : 'nullable') . '|string|max:500',
+            'id_teknisi'      => 'nullable|integer|exists:teknisi,id_teknisi',
         ], [
             'catatan.required' => 'Deskripsi keluhan wajib diisi jika memilih layanan "Lainnya".',
         ]);
 
+        // Pastikan teknisi yang dipilih berasal dari cabang ini
+        if ($request->filled('id_teknisi')) {
+            $valid = DB::table('teknisi as t')
+                ->join('user as u', 't.user_id', '=', 'u.id_user')
+                ->where('t.id_teknisi', $request->id_teknisi)
+                ->where('u.cabang_id', $cabangId)
+                ->where('t.status', 'aktif')
+                ->exists();
+
+            abort_if(!$valid, 422, 'Teknisi tidak terdaftar aktif di cabang ini.');
+        }
+
         $nopol = strtoupper(trim($request->nopol));
 
         DB::transaction(function () use ($request, $cabangId, $nopol) {
-            // 1. Cari atau buat pelanggan berdasarkan no_hp
+            // --- Pelanggan ---
             $pelanggan = Pelanggan::where('no_hp', $request->no_hp)->first();
 
             if (!$pelanggan) {
                 $pelanggan = Pelanggan::create([
-                    'nama'          => $request->nama_pelanggan,
-                    'no_hp'         => $request->no_hp,
-                    'alamat'        => $request->alamat,
-                    'email'         => null,
+                    'nama'           => $request->nama_pelanggan,
+                    'no_hp'          => $request->no_hp,
+                    'alamat'         => $request->alamat,
+                    'email'          => null,
                     'tanggal_daftar' => now()->toDateString(),
-                    'user_id'       => null, // offline — tidak punya akun
+                    'user_id'        => null,
                 ]);
             }
 
-            // 2. Cari atau buat kendaraan berdasarkan nopol
+            // --- Kendaraan ---
             $kendaraan = Kendaraan::where('nopol', $nopol)->first();
 
             if (!$kendaraan) {
@@ -169,23 +261,43 @@ class BookingOfflineController extends Controller
                 ]);
             }
 
-            // 3. Buat booking dengan sumber_pendaftaran='offline'
-            BookingServis::create([
+            // --- BookingServis ---
+            // Status: In Progress jika ada teknisi, Pending jika belum ada
+            $statusBooking = $request->filled('id_teknisi') ? 'In Progress' : 'Pending';
+
+            $booking = BookingServis::create([
                 'id_pelanggan'       => $pelanggan->id_pelanggan,
                 'id_kendaraan'       => $kendaraan->id_kendaraan,
                 'id_cabang'          => $cabangId,
                 'layanan_id'         => $request->layanan_id,
                 'tanggal_booking'    => $request->tanggal_booking,
                 'waktu_booking'      => $request->waktu_booking,
-                'status'             => 'Pending',
+                'status'             => $statusBooking,
                 'catatan'            => $request->catatan,
                 'sumber_pendaftaran' => 'offline',
                 'didaftarkan_oleh'   => (int) session('user_id'),
             ]);
+
+            // --- Penugasan Teknisi (opsional) ---
+            if ($request->filled('id_teknisi')) {
+                // Cegah duplikasi penugasan untuk booking yang sama
+                $sudahAda = PenugasanTeknisi::where('id_booking', $booking->id_booking)->exists();
+
+                if (!$sudahAda) {
+                    PenugasanTeknisi::create([
+                        'id_booking'       => $booking->id_booking,
+                        'id_teknisi'       => (int) $request->id_teknisi,
+                        'tanggal'          => $request->tanggal_booking,
+                        'status'           => 'Assigned',
+                        'metode_pemilihan' => 'pilihan_pelanggan',
+                        'ditetapkan_oleh'  => (int) session('user_id'),
+                    ]);
+                }
+            }
         });
 
         return redirect()
             ->route('booking-offline.index')
-            ->with('success', 'Booking offline berhasil didaftarkan.');
+            ->with('success', 'Transaksi servis offline berhasil dibuat.');
     }
 }

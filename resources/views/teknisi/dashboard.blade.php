@@ -269,6 +269,17 @@
                                             Selesai
                                         </span>
                                     @endif
+
+                                    @if (isset($diagnosisByPenugasan[$item->id_penugasan]))
+                                        @php $diag = $diagnosisByPenugasan[$item->id_penugasan]; @endphp
+                                        <a href="{{ route('diagnosis.show', $diag->id) }}" class="btn btn-info btn-sm mt-1">
+                                            <i class="fas fa-stethoscope"></i> Lihat Diagnosis
+                                        </a>
+                                    @elseif (in_array($item->status, ['Assigned', 'In Progress']))
+                                        <a href="{{ route('diagnosis.create', $item->id_penugasan) }}" class="btn btn-warning btn-sm mt-1">
+                                            <i class="fas fa-stethoscope"></i> Mulai Diagnosis
+                                        </a>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

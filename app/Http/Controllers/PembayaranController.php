@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Pembayaran;
 use App\Models\BookingServis;
-use App\Models\OrderSparePart;
 use App\Models\MetodePembayaran;
 use App\Models\Promo;
 use Illuminate\Http\Request;
@@ -17,7 +16,7 @@ class PembayaranController extends Controller
     {
         $pembayaran = Pembayaran::with([
             'bookingServis.pelanggan',
-            'orderSparePart.pelanggan',
+            'homeServis.pelanggan',
             'metodePembayaran',
             'promo',
         ])->get();
@@ -39,13 +38,12 @@ class PembayaranController extends Controller
             })
             ->get();
 
-        $orders = OrderSparePart::with('pelanggan')->get();
+        // [SPAREPART ONLINE DISABLED] - pembayaran order sparepart tidak lagi didukung
         $metode = MetodePembayaran::all();
         $promo = Promo::all();
 
         return view('pembayaran.create', compact(
             'booking',
-            'orders',
             'metode',
             'promo'
         ));
@@ -88,14 +86,12 @@ class PembayaranController extends Controller
             'layananServis',
         ])->get();
 
-        $orders = OrderSparePart::with('pelanggan')->get();
         $metode = MetodePembayaran::all();
         $promo = Promo::all();
 
         return view('pembayaran.edit', compact(
             'pembayaran',
             'booking',
-            'orders',
             'metode',
             'promo'
         ));
@@ -171,7 +167,7 @@ class PembayaranController extends Controller
     {
         $data = $request->validate([
             'id_booking' => 'nullable|integer|exists:bookingservis,id_booking',
-            'id_order' => 'nullable|integer|exists:OrderSparePart,id_order',
+            // [SPAREPART ONLINE DISABLED] 'id_order' dihapus dari validasi
             'id_promo' => 'nullable|integer|exists:Promo,id_promo',
             'metode_pembayaran_id' => 'required|integer|exists:MetodePembayaran,id_metode',
             'status' => 'required|in:menunggu,lunas,gagal',
@@ -179,15 +175,9 @@ class PembayaranController extends Controller
             'bukti_pembayaran' => 'nullable|string|max:255',
         ]);
 
-        if (empty($data['id_booking']) && empty($data['id_order'])) {
+        if (empty($data['id_booking'])) {
             throw ValidationException::withMessages([
-                'id_booking' => 'Pilih booking servis atau order spare part.',
-            ]);
-        }
-
-        if (!empty($data['id_booking']) && !empty($data['id_order'])) {
-            throw ValidationException::withMessages([
-                'id_order' => 'Pembayaran hanya boleh terkait satu transaksi.',
+                'id_booking' => 'Pilih booking servis.',
             ]);
         }
 
@@ -233,32 +223,8 @@ class PembayaranController extends Controller
             }
         }
 
-        if (!empty($data['id_order'])) {
-            $order = OrderSparePart::where(
-                'id_order',
-                $data['id_order']
-            )->lockForUpdate()->firstOrFail();
-
-            $pembayaranLain = Pembayaran::where(
-                'id_order',
-                $order->id_order
-            )
-                ->where('status', 'lunas');
-
-            if ($idPembayaranSaatIni !== null) {
-                $pembayaranLain->where(
-                    'id_pembayaran',
-                    '!=',
-                    $idPembayaranSaatIni
-                );
-            }
-
-            if ($pembayaranLain->exists()) {
-                throw ValidationException::withMessages([
-                    'id_order' => 'Order ini sudah memiliki pembayaran lunas.',
-                ]);
-            }
-        }
+        // [SPAREPART ONLINE DISABLED] blok cekSumberTransaksi untuk id_order dihapus
+        // Semua pembayaran melalui controller ini hanya untuk BookingServis
     }
 
     private function hitungJumlahBayar(
@@ -272,8 +238,10 @@ class PembayaranController extends Controller
 
             $hargaDasar = (float) ($booking->layananServis->harga ?? 0);
         } else {
-            $order = OrderSparePart::findOrFail($data['id_order']);
-            $hargaDasar = (float) $order->total_harga;
+            // [SPAREPART ONLINE DISABLED] tidak ada jalur id_order lagi
+            throw ValidationException::withMessages([
+                'id_booking' => 'Pilih booking servis.',
+            ]);
         }
 
         if ($hargaDasar <= 0) {

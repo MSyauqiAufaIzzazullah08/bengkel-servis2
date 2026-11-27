@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DiagnosisServis;
 use App\Models\KomisiTeknisi;
 use App\Models\KonfigurasiKomisi;
 use App\Models\LaporanServis;
@@ -38,6 +39,14 @@ class DashboardTeknisiController extends Controller
             ])
             ->orderByDesc('tanggal')
             ->get();
+
+        // ----------------------------------------------------------------
+        // Diagnosis per penugasan (Tahap 3)
+        // ----------------------------------------------------------------
+        $diagnosisByPenugasan = DiagnosisServis::whereIn(
+            'penugasan_id',
+            $penugasan->pluck('id_penugasan')
+        )->get()->keyBy('penugasan_id');
 
         // ----------------------------------------------------------------
         // Target & Komisi bulan berjalan
@@ -95,6 +104,7 @@ class DashboardTeknisiController extends Controller
             'penugasanProses',
             'penugasanSelesai',
             'penugasan',
+            'diagnosisByPenugasan',
             // Komisi & target
             'servisSelesaiBulanIni',
             'targetBulanan',

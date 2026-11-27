@@ -100,4 +100,9 @@ class BookingServis extends Model
     {
         return $this->hasOne(LaporanServis::class, 'booking_id', 'id_booking');
     }
+
+    public function diagnosisServis()
+    {
+        return $this->hasOne(DiagnosisServis::class, 'booking_id', 'id_booking');
+    }
 }

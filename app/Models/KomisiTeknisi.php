@@ -17,7 +17,8 @@ class KomisiTeknisi extends Model
         'id_booking',
         'id_home_service',
         'nominal_komisi',
-        'tipe_servis',
+        'tipe_servis',      // enum: 'bengkel' | 'home_service'
+        'tipe',             // enum: 'per_servis' | 'bonus_target'
         'is_bonus_target',
         'periode_bulan',
         'status_pembayaran',

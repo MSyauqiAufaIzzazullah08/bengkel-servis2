@@ -14,6 +14,7 @@ class LaporanServis extends Model
     protected $fillable = [
         'penugasan_id',
         'booking_id',
+        'home_service_id',   // FK eksplisit ke homeservice.id_home_service
         'sumber',
         'keluhan_awal',
         'hasil_diagnosis',
@@ -30,30 +31,36 @@ class LaporanServis extends Model
         'komponen_digunakan' => 'array',
     ];
 
+    // ----------------------------------------------------------------
+    // Relations
+    // ----------------------------------------------------------------
+
     public function penugasanTeknisi()
     {
         return $this->belongsTo(PenugasanTeknisi::class, 'penugasan_id', 'id_penugasan');
     }
 
+    /**
+     * Relasi ke BookingServis.
+     * Hanya valid ketika sumber = 'bengkel'.
+     */
     public function bookingServis()
     {
         return $this->belongsTo(BookingServis::class, 'booking_id', 'id_booking');
     }
 
-    public function riwayatVerifikasi()
-    {
-        return $this->hasMany(RiwayatVerifikasiLaporan::class, 'laporan_id', 'id');
-    }
-
     /**
      * Relasi ke HomeServis.
-     * CATATAN: Kolom booking_id digunakan secara dual-purpose:
-     * - Ketika sumber='booking': booking_id merujuk ke bookingservis.id_booking
-     * - Ketika sumber='home_service': booking_id merujuk ke homeservice.id_home_service
-     * Ini untuk menghindari penambahan kolom baru.
+     * Menggunakan kolom home_service_id yang terpisah dari booking_id.
+     * Hanya valid ketika sumber = 'home_service'.
      */
     public function homeServis()
     {
-        return $this->belongsTo(HomeServis::class, 'booking_id', 'id_home_service');
+        return $this->belongsTo(HomeServis::class, 'home_service_id', 'id_home_service');
+    }
+
+    public function riwayatVerifikasi()
+    {
+        return $this->hasMany(RiwayatVerifikasiLaporan::class, 'laporan_id', 'id');
     }
 }

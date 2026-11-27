@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class PenugasanTeknisi extends Model
 {
-    protected $table = 'PenugasanTeknisi';
+    protected $table = 'penugasanteknisi'; // DB aktual lowercase
     protected $primaryKey = 'id_penugasan';
 
     public $timestamps = false;
@@ -43,5 +43,10 @@ class PenugasanTeknisi extends Model
     public function laporanServis()
     {
         return $this->hasOne(LaporanServis::class, 'penugasan_id', 'id_penugasan');
+    }
+
+    public function diagnosisServis()
+    {
+        return $this->hasOne(DiagnosisServis::class, 'penugasan_id', 'id_penugasan');
     }
 }
